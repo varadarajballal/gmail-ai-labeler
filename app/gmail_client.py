@@ -62,6 +62,7 @@ def get_message(service, msg_id):
         "id": msg_id,
         "from": headers.get("from", ""),
         "subject": headers.get("subject", ""),
+        "label_ids": msg.get("labelIds", []),  # labels already on this message
         "plain": plain,
         "html": html,
     }
