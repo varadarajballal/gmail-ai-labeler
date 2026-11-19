@@ -4,3 +4,4 @@ token.json
 .venv/
 __pycache__/
 *.db
+week2_results.csv
