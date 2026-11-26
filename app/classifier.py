@@ -1,14 +1,10 @@
 import json
-import os
 
-from dotenv import load_dotenv
 from groq import Groq
 
 from .categories import CATEGORIES
+from .config import settings
 
-load_dotenv()
-
-MODEL = os.getenv("GROQ_MODEL", "openai/gpt-oss-20b")
 _client = None
 
 
@@ -19,10 +15,9 @@ class ClassificationError(Exception):
 def _get_client():
     global _client
     if _client is None:
-        key = os.getenv("GROQ_API_KEY")
-        if not key:
+        if not settings.groq_api_key:
             raise ClassificationError("GROQ_API_KEY missing in .env")
-        _client = Groq(api_key=key)
+        _client = Groq(api_key=settings.groq_api_key)
     return _client
 
 
@@ -56,7 +51,7 @@ def parse_result(raw):
 def classify(sender, subject, body):
     user_msg = f"From: {sender}\nSubject: {subject}\n\nBody:\n{body}"
     resp = _get_client().chat.completions.create(
-        model=MODEL,
+        model=settings.groq_model,
         messages=[
             {"role": "system", "content": _system_prompt()},
             {"role": "user", "content": user_msg},
