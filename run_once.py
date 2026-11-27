@@ -13,9 +13,10 @@ def main():
              else "LIVE RUN: labels are applied and every email is logged")
     c = run_once(dry_run=dry_run, interactive=True)  # manual run: allowed to open the browser
     verb = "would be labelled" if dry_run else "labelled"
-    log.info("Done: %d %s (%d were retries), %d backfilled, %d already done, %d failed (%d given up)%s",
-             c["labelled"], verb, c["retried"], c["backfilled"], c["skipped"], c["failed"],
-             c["dead"], "  [stopped early: rate limit]" if c["paused"] else "")
+    log.info("Done: %d %s (%d were retries), %d need review, %d starred, %d archived, "
+             "%d backfilled, %d already done, %d failed (%d given up)%s",
+             c["labelled"], verb, c["retried"], c["review"], c["starred"], c["archived"],
+             c["backfilled"], c["skipped"], c["failed"], c["dead"], "  [stopped early: rate limit]" if c["paused"] else "")
 
 
 if __name__ == "__main__":

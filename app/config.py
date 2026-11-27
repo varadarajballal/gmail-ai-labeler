@@ -1,3 +1,4 @@
+from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -18,6 +19,26 @@ class Settings(BaseSettings):
     retry_max_attempts: int = 5
     retry_max_delay_seconds: int = 3600
     rate_limit_pause_seconds: int = 60  # pause used when a 429 does not say how long to wait
+
+    # Confidence threshold and optional actions (Week 7)
+    confidence_threshold: float = Field(default=0.70, ge=0.0, le=1.0)  # below this: AI/Review only
+    enable_star: bool = False                  # OFF by default
+    enable_archive: bool = False               # OFF by default
+    star_categories: str = "Urgent"            # comma separated
+    archive_categories: str = "Promotions,Newsletters"
+    archive_min_confidence: float = Field(default=0.90, ge=0.0, le=1.0)
+
+    @staticmethod
+    def _split(text):
+        return frozenset(x.strip() for x in text.split(",") if x.strip())
+
+    @property
+    def star_set(self):
+        return self._split(self.star_categories)
+
+    @property
+    def archive_set(self):
+        return self._split(self.archive_categories)
 
 
 settings = Settings()

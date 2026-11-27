@@ -15,13 +15,13 @@ def poll_job():
     """One scheduled check. It must NEVER raise: one bad poll must not stop the scheduler."""
     try:
         c = run_once(dry_run=False, interactive=False)
-        if c["paused"] and not (c["labelled"] or c["failed"]):
+        if c["paused"] and not (c["labelled"] or c["failed"] or c["review"]):
             log.info("poll skipped: rate-limit pause is active")
         else:
-            log.info("poll done: %d labelled (%d were retries), %d backfilled, %d already done, "
-                     "%d failed (%d given up)%s",
-                     c["labelled"], c["retried"], c["backfilled"], c["skipped"], c["failed"],
-                     c["dead"], "  [stopped early: rate limit]" if c["paused"] else "")
+            log.info("poll done: %d labelled (%d were retries), %d need review, %d starred, "
+                     "%d archived, %d backfilled, %d already done, %d failed (%d given up)%s",
+                     c["labelled"], c["retried"], c["review"], c["starred"], c["archived"],
+                     c["backfilled"], c["skipped"], c["failed"], c["dead"], "  [stopped early: rate limit]" if c["paused"] else "")
         if c["fatal"]:
             log.error("A fatal error stopped this poll - see the FATAL line above")
     except AuthRequired as e:

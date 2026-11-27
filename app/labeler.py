@@ -55,9 +55,14 @@ class LabelManager:
         self._name_of[label["id"]] = name
         return label["id"]
 
-    def apply(self, msg_id, category):
+    def apply(self, msg_id, category, star=False, archive=False):
+        """Add the AI/<category> label and, only when asked, star and/or archive - in ONE Gmail call,
+        so an email can never end up archived without its label."""
         label_id = self.get_or_create(category)
-        self.service.users().messages().modify(
-            userId="me", id=msg_id, body={"addLabelIds": [label_id]}
-        ).execute()
+        body = {"addLabelIds": [label_id]}
+        if star:
+            body["addLabelIds"].append("STARRED")
+        if archive:
+            body["removeLabelIds"] = ["INBOX"]   # archive = leave the inbox; nothing is deleted
+        self.service.users().messages().modify(userId="me", id=msg_id, body=body).execute()
         return label_id

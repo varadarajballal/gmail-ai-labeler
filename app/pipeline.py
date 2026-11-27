@@ -2,6 +2,7 @@ import logging
 import time
 from datetime import timedelta
 
+from .actions import plan_actions
 from .classifier import classify
 from .cleaner import clean_email
 from .config import settings
@@ -20,7 +21,7 @@ _pause_until = None    # set when a service tells us to slow down (HTTP 429)
 
 def _new_counts():
     return {"labelled": 0, "retried": 0, "backfilled": 0, "skipped": 0,
-            "failed": 0, "dead": 0, "paused": False, "fatal": False}
+            "failed": 0, "dead": 0, "review": 0, "starred": 0, "archived": 0, "paused": False, "fatal": False}
 
 
 def run_once(dry_run=False, interactive=False):
@@ -88,20 +89,40 @@ def run_once(dry_run=False, interactive=False):
                     category, conf = classify(m["from"], m["subject"], body)
                     called_ai = True
 
+                plan = plan_actions(
+                    category, conf,
+                    threshold=settings.confidence_threshold,
+                    enable_star=settings.enable_star,
+                    enable_archive=settings.enable_archive,
+                    star_categories=settings.star_set,
+                    archive_categories=settings.archive_set,
+                    archive_min_confidence=settings.archive_min_confidence,
+                )
+                extras = (" +star" if plan.star else "") + (" +archive" if plan.archive else "")
                 if dry_run:
-                    log.info("WOULD APPLY %s%s (%s) | %s", PREFIX, category, conf, subject)
+                    log.info("WOULD APPLY %s%s%s (AI said %s, %s) | %s", PREFIX, plan.label_category,
+                             extras, category, conf, subject)
                 else:
-                    labels.apply(mid, category)
+                    labels.apply(mid, plan.label_category, star=plan.star, archive=plan.archive)
                     save_log(session, mid, **base, category=category, confidence=conf,
-                             status="labelled", action_taken="label_applied",
+                             status=plan.status, action_taken=plan.action,
                              source="llm", error=None)
                     if is_retry:
                         mark_retry_done(session, mid, _clock())
                         counts["retried"] += 1
-                    log.info("APPLIED %s%s (%s)%s | %s", PREFIX, category, conf,
-                             f" after {pending.attempts} failed attempt(s)" if is_retry else "",
-                             subject)
-                counts["labelled"] += 1
+                    if plan.status == "needs_review":
+                        log.warning("LOW CONFIDENCE %s (AI said %s) -> %s%s | %s", conf, category,
+                                    PREFIX, plan.label_category, subject)
+                    else:
+                        log.info("APPLIED %s%s (%s)%s%s | %s", PREFIX, category, conf, extras,
+                                 f" after {pending.attempts} failed attempt(s)" if is_retry else "",
+                                 subject)
+                if plan.status == "needs_review":
+                    counts["review"] += 1
+                else:
+                    counts["labelled"] += 1
+                counts["starred"] += plan.star
+                counts["archived"] += plan.archive
                 if called_ai:
                     time.sleep(settings.llm_delay_seconds)
 

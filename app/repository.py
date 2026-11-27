@@ -17,7 +17,7 @@ def labelled_ids(session, message_ids):
         return set()
     rows = session.scalars(
         select(EmailLog.message_id).where(
-            EmailLog.message_id.in_(message_ids), EmailLog.status == "labelled"
+            EmailLog.message_id.in_(message_ids), EmailLog.status.in_(("labelled", "needs_review"))
         )
     )
     return set(rows)
