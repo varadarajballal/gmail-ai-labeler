@@ -12,12 +12,17 @@ class ClassificationError(Exception):
     """Raised when the AI answer cannot be trusted. Never guess a label."""
 
 
+class ConfigurationError(Exception):
+    """A setting is missing or wrong (for example no API key). Retrying cannot fix it."""
+
+
 def _get_client():
     global _client
     if _client is None:
         if not settings.groq_api_key:
-            raise ClassificationError("GROQ_API_KEY missing in .env")
-        _client = Groq(api_key=settings.groq_api_key)
+            raise ConfigurationError("GROQ_API_KEY missing in .env")
+        # max_retries=0: our own retry queue decides when to retry, so every failure is visible
+        _client = Groq(api_key=settings.groq_api_key, max_retries=0, timeout=30.0)
     return _client
 
 

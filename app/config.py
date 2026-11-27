@@ -13,5 +13,11 @@ class Settings(BaseSettings):
     llm_delay_seconds: float = 2.5  # pause after each AI call (free-tier request limit)
     poll_interval_minutes: int = 2  # how often the background scheduler checks Gmail
 
+    # Retry queue (Week 6): wait base * 2^(attempt-1) seconds, give up after max_attempts
+    retry_base_seconds: int = 60
+    retry_max_attempts: int = 5
+    retry_max_delay_seconds: int = 3600
+    rate_limit_pause_seconds: int = 60  # pause used when a 429 does not say how long to wait
+
 
 settings = Settings()
