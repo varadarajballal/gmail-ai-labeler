@@ -10,6 +10,18 @@ def get_log(session, message_id):
     return session.scalar(select(EmailLog).where(EmailLog.message_id == message_id))
 
 
+def labelled_ids(session, message_ids):
+    """Of these Gmail message IDs, which are already successfully handled? (one query)"""
+    if not message_ids:
+        return set()
+    rows = session.scalars(
+        select(EmailLog.message_id).where(
+            EmailLog.message_id.in_(message_ids), EmailLog.status == "labelled"
+        )
+    )
+    return set(rows)
+
+
 def save_log(session, message_id, **fields):
     """Insert a row, or update it if this email is already logged (never a duplicate)."""
     row = get_log(session, message_id)

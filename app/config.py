@@ -11,6 +11,7 @@ class Settings(BaseSettings):
     database_url: str = "sqlite:///data/labeler.db"
     batch_size: int = 30            # how many inbox emails to look at per run
     llm_delay_seconds: float = 2.5  # pause after each AI call (free-tier request limit)
+    poll_interval_minutes: int = 2  # how often the background scheduler checks Gmail
 
 
 settings = Settings()

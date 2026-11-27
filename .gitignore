@@ -5,3 +5,4 @@ token.json
 __pycache__/
 *.db
 week2_results.csv
+logs/

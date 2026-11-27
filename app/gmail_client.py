@@ -1,6 +1,7 @@
 import base64
 import os
 
+from google.auth.exceptions import RefreshError
 from google.auth.transport.requests import Request
 from google.oauth2.credentials import Credentials
 from google_auth_oauthlib.flow import InstalledAppFlow
@@ -11,14 +12,31 @@ CREDS_FILE = "credentials.json"
 TOKEN_FILE = "token.json"
 
 
-def get_service():
+class AuthRequired(Exception):
+    """The saved Gmail login is missing or expired and a person must log in again."""
+
+
+def get_service(interactive=True):
+    """Return a Gmail client.
+
+    interactive=True  -> may open the browser for a login (manual runs, login.py)
+    interactive=False -> never opens a browser; raises AuthRequired instead
+                         (used by the background scheduler, where nobody is watching)
+    """
     creds = None
     if os.path.exists(TOKEN_FILE):
         creds = Credentials.from_authorized_user_file(TOKEN_FILE, SCOPES)
     if not creds or not creds.valid:
         if creds and creds.expired and creds.refresh_token:
-            creds.refresh(Request())
+            try:
+                creds.refresh(Request())
+            except RefreshError:
+                creds = None  # token expired or revoked: a new login is needed
         else:
+            creds = None
+        if creds is None:
+            if not interactive:
+                raise AuthRequired("Gmail login missing or expired. Run: python login.py")
             flow = InstalledAppFlow.from_client_secrets_file(CREDS_FILE, SCOPES)
             creds = flow.run_local_server(port=0)
         with open(TOKEN_FILE, "w") as f:
