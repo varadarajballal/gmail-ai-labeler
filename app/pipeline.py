@@ -1,4 +1,5 @@
 import logging
+import threading
 import time
 from datetime import timedelta
 
@@ -17,14 +18,32 @@ log = logging.getLogger("labeler.pipeline")
 
 _clock = utcnow        # tests replace this with a fake clock
 _pause_until = None    # set when a service tells us to slow down (HTTP 429)
+_run_lock = threading.Lock()   # only one run at a time: scheduler poll vs /sync endpoint
 
 
 def _new_counts():
     return {"labelled": 0, "retried": 0, "backfilled": 0, "skipped": 0,
-            "failed": 0, "dead": 0, "review": 0, "starred": 0, "archived": 0, "paused": False, "fatal": False}
+            "busy": False, "failed": 0, "dead": 0, "review": 0, "starred": 0, "archived": 0,
+            "paused": False, "fatal": False}
 
 
 def run_once(dry_run=False, interactive=False):
+    """Run one pass, unless another pass (scheduler poll or /sync call) is already running.
+
+    Two passes at once would label the same email twice and call the AI twice, so the second one
+    returns immediately with counts["busy"] = True and does nothing."""
+    if not _run_lock.acquire(blocking=False):
+        counts = _new_counts()
+        counts["busy"] = True
+        log.info("Another run is already in progress - skipping this one")
+        return counts
+    try:
+        return _run_once(dry_run=dry_run, interactive=interactive)
+    finally:
+        _run_lock.release()
+
+
+def _run_once(dry_run=False, interactive=False):
     """Check the inbox once and process every email that is not handled yet.
 
     Used by the manual command, the background scheduler and (Week 8) the /sync endpoint.

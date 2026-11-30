@@ -28,6 +28,13 @@ class Settings(BaseSettings):
     archive_categories: str = "Promotions,Newsletters"
     archive_min_confidence: float = Field(default=0.90, ge=0.0, le=1.0)
 
+    # HTTP API and token encryption (Week 8)
+    api_key: str = ""                  # callers send it as the X-API-Key header
+    token_encryption_key: str = ""     # Fernet key; encrypts the saved Gmail token
+    api_host: str = "127.0.0.1"        # 127.0.0.1 = only this computer can connect
+    api_port: int = 8000
+    run_scheduler: bool = True         # the API process also runs the background polling
+
     @staticmethod
     def _split(text):
         return frozenset(x.strip() for x in text.split(",") if x.strip())

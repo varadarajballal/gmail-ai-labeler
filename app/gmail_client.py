@@ -1,5 +1,5 @@
 import base64
-import os
+import logging
 
 from google.auth.exceptions import RefreshError
 from google.auth.transport.requests import Request
@@ -7,9 +7,12 @@ from google.oauth2.credentials import Credentials
 from google_auth_oauthlib.flow import InstalledAppFlow
 from googleapiclient.discovery import build
 
+from . import token_store
+
+log = logging.getLogger("labeler.gmail")
+
 SCOPES = ["https://www.googleapis.com/auth/gmail.modify"]
 CREDS_FILE = "credentials.json"
-TOKEN_FILE = "token.json"
 
 
 class AuthRequired(Exception):
@@ -24,8 +27,13 @@ def get_service(interactive=True):
                          (used by the background scheduler, where nobody is watching)
     """
     creds = None
-    if os.path.exists(TOKEN_FILE):
-        creds = Credentials.from_authorized_user_file(TOKEN_FILE, SCOPES)
+    info = token_store.load()
+    if info:
+        try:
+            creds = Credentials.from_authorized_user_info(info, SCOPES)
+        except ValueError:
+            creds = None  # saved token is incomplete: treat as not logged in
+    new_login = False
     if not creds or not creds.valid:
         if creds and creds.expired and creds.refresh_token:
             try:
@@ -39,8 +47,10 @@ def get_service(interactive=True):
                 raise AuthRequired("Gmail login missing or expired. Run: python login.py")
             flow = InstalledAppFlow.from_client_secrets_file(CREDS_FILE, SCOPES)
             creds = flow.run_local_server(port=0)
-        with open(TOKEN_FILE, "w") as f:
-            f.write(creds.to_json())
+            new_login = True
+    if new_login:
+        saved_to = token_store.save(creds.to_json())
+        log.info("Gmail login saved to %s", saved_to)
     return build("gmail", "v1", credentials=creds)
 
 
