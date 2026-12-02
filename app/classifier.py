@@ -1,4 +1,5 @@
 import json
+import math
 
 from groq import Groq
 
@@ -43,12 +44,16 @@ def parse_result(raw):
         data = json.loads(raw)
     except (json.JSONDecodeError, TypeError):
         raise ClassificationError(f"not valid JSON: {raw!r}")
+    if not isinstance(data, dict):
+        raise ClassificationError(f"not a JSON object: {raw!r}")
     category = data.get("category")
     if category not in CATEGORIES:
         raise ClassificationError(f"unknown category: {category!r}")
     try:
         confidence = float(data.get("confidence"))
     except (TypeError, ValueError):
+        raise ClassificationError(f"bad confidence: {data.get('confidence')!r}")
+    if not math.isfinite(confidence):  # NaN would otherwise be clamped to a "perfect" 1.0
         raise ClassificationError(f"bad confidence: {data.get('confidence')!r}")
     return category, max(0.0, min(1.0, confidence))
 
