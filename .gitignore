@@ -8,3 +8,6 @@ week2_results.csv
 logs/
 token.enc
 eval/real_labels.csv
+.coverage
+htmlcov/
+eval/real_labels.csv
