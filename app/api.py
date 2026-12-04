@@ -7,6 +7,8 @@ Start it with:  python run_api.py        Interactive docs: http://127.0.0.1:8000
   GET  /logs     X-API-Key: recent processed emails (sender, subject, label, confidence)
   POST /sync     X-API-Key: run one labelling pass right now (?dry_run=true to only preview)
 
+Every endpoint is rate limited (see ratelimit.py): too many requests -> 429 with Retry-After.
+
 The background polling runs inside this same process (BackgroundScheduler), so ONE process does
 everything. Run exactly one copy: two copies would poll Gmail twice.
 """
@@ -24,6 +26,7 @@ from .db import SessionLocal, init_db
 from .gmail_client import AuthRequired
 from .logging_setup import setup_logging
 from .models import EmailLog, RetryItem
+from . import ratelimit, token_store
 from .pipeline import run_once
 from .scheduler import create_scheduler
 from .security import MIN_KEY_LENGTH, require_api_key
@@ -35,6 +38,7 @@ log = logging.getLogger("labeler.api")
 async def lifespan(app: FastAPI):
     setup_logging()
     init_db()
+    token_store.restore_from_env()
     if len(settings.api_key) < MIN_KEY_LENGTH:
         log.warning("API_KEY is missing or too short: every protected endpoint will answer 503. "
                     "Create one with: python generate_keys.py")
@@ -53,7 +57,7 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title="Gmail AI Auto-Labeler", version="0.8", lifespan=lifespan)
-protected = APIRouter(dependencies=[Depends(require_api_key)])
+protected = APIRouter(dependencies=[Depends(ratelimit.general.dependency()), Depends(require_api_key)])
 
 
 def _iso(dt):
@@ -79,7 +83,7 @@ class LogEntry(BaseModel):
     error: str | None
 
 
-@app.get("/health")
+@app.get("/health", dependencies=[Depends(ratelimit.public.dependency())])
 def health():
     """Public and deliberately minimal: no counts, no email data."""
     scheduler = getattr(app.state, "scheduler", None)
@@ -137,7 +141,7 @@ def logs(limit: int = Query(50, ge=1, le=200), offset: int = Query(0, ge=0),
                      source=r.source, error=r.error) for r in rows]
 
 
-@protected.post("/sync")
+@protected.post("/sync", dependencies=[Depends(ratelimit.sync.dependency())])
 def sync(dry_run: bool = False):
     """Run one labelling pass now. A plain `def`, so FastAPI runs it in a worker thread and the
     API stays responsive while the AI calls (a couple of seconds per email) are in progress."""
@@ -145,6 +149,10 @@ def sync(dry_run: bool = False):
         counts = run_once(dry_run=dry_run, interactive=False)
     except AuthRequired as e:
         raise HTTPException(status_code=503, detail=str(e))
+    except Exception:
+        # e.g. Google or the AI service cannot be reached: report it plainly, keep details in the log
+        log.exception("/sync failed")
+        raise HTTPException(status_code=502, detail="The run failed (a service may be unreachable). See the log.")
     if counts["busy"]:
         raise HTTPException(status_code=409, detail="Another run is already in progress")
     return {"dry_run": dry_run, "counts": counts}

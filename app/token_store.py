@@ -13,6 +13,8 @@ Rules:
   * key not set                   -> plain token.json, with a warning (fine for first set-up only)
   * wrong key / damaged token.enc -> treated as "no saved login" -> a person must log in again
 """
+import base64
+import binascii
 import json
 import logging
 import os
@@ -87,3 +89,21 @@ def save(token_json: str):
         return PLAIN_FILE
     _atomic_write(ENC_FILE, f.encrypt(token_json.encode("utf-8")))
     return ENC_FILE
+
+
+def restore_from_env():
+    """Cloud hosts wipe the disk on every restart, so the encrypted token can be supplied as a
+    secret instead: TOKEN_ENC_B64 holds the contents of token.enc as base64. It is written back to
+    token.enc at start-up. A token file that is already on disk is never overwritten.
+    Returns True if a file was written."""
+    b64 = settings.token_enc_b64.strip()
+    if not b64 or os.path.exists(ENC_FILE):
+        return False
+    try:
+        data = base64.b64decode(b64, validate=True)
+    except (binascii.Error, ValueError):
+        log.error("TOKEN_ENC_B64 is not valid base64: the Gmail login was NOT restored.")
+        return False
+    _atomic_write(ENC_FILE, data)
+    log.info("Gmail login restored from the TOKEN_ENC_B64 secret")
+    return True

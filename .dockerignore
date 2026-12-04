@@ -1,0 +1,23 @@
+# Nothing private or unneeded may enter the image
+.env
+.env.*
+!.env.example
+token.json
+token.enc
+credentials.json
+data/
+logs/
+.git/
+.gitignore
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.coverage
+htmlcov/
+tests/
+eval/
+check_week*.py
+Dockerfile
+.dockerignore
+*.md

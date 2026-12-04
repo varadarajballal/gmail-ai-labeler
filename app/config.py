@@ -1,4 +1,4 @@
-from pydantic import Field
+from pydantic import AliasChoices, Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -32,8 +32,14 @@ class Settings(BaseSettings):
     api_key: str = ""                  # callers send it as the X-API-Key header
     token_encryption_key: str = ""     # Fernet key; encrypts the saved Gmail token
     api_host: str = "127.0.0.1"        # 127.0.0.1 = only this computer can connect
-    api_port: int = 8000
+    # Cloud hosts tell the app which port to use through a variable called PORT; API_PORT still works.
+    api_port: int = Field(default=8000, validation_alias=AliasChoices("PORT", "API_PORT"))
     run_scheduler: bool = True         # the API process also runs the background polling
+
+    # Cloud deployment (Week 11)
+    token_enc_b64: str = ""            # the token.enc file as base64, kept as a host secret
+    rate_limit_per_minute: int = Field(default=60, ge=0)   # per client address, 0 = off
+    sync_limit_per_minute: int = Field(default=6, ge=0)    # extra limit for POST /sync, 0 = off
 
     @staticmethod
     def _split(text):

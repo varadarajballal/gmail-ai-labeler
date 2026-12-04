@@ -147,3 +147,11 @@ def test_startup_warns_about_missing_secrets(monkeypatch, caplog):
 def test_iso_helper_treats_naive_times_as_utc():
     assert api._iso(None) is None
     assert api._iso(datetime(2026, 1, 1, 12, 0)) == "2026-01-01T12:00:00+00:00"
+
+
+def test_sync_reports_unexpected_failures_as_502_without_details(client, monkeypatch):
+    def boom(**kw):
+        raise RuntimeError("secret internal detail")
+    monkeypatch.setattr(api, "run_once", boom)
+    r = client.post("/sync", headers=H)
+    assert r.status_code == 502 and "secret internal detail" not in r.text

@@ -30,6 +30,7 @@ import pytest  # noqa: E402
 from sqlalchemy import delete  # noqa: E402
 
 import app.classifier as classifier  # noqa: E402
+import app.ratelimit as ratelimit  # noqa: E402
 import app.pipeline as pl  # noqa: E402
 import app.repository as repo  # noqa: E402
 from app.db import SessionLocal, init_db  # noqa: E402
@@ -51,6 +52,7 @@ def clean_state(monkeypatch, tmp_path):
         s.commit()
     monkeypatch.setattr(pl, "_pause_until", None)
     monkeypatch.setattr(classifier, "_client", None)
+    ratelimit.reset_all()
     monkeypatch.chdir(tmp_path)
 
 
